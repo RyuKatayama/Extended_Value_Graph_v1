@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>統合的拡張Value Graph（Semi-lattice構造）</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Meiryo, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 1em;
+        }
+        
+        /* 解説セクション */
+        .explanation-section {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .explanation-section h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+        }
+        
+        .explanation-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .explanation-item {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .explanation-item h3 {
+            color: #3498db;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+            border-left: 4px solid #3498db;
+            padding-left: 10px;
+        }
+        
+        .explanation-item p {
+            color: #2c3e50;
+            line-height: 1.6;
+            font-size: 0.9em;
+        }
+        
+        .explanation-list {
+            list-style: none;
+            padding-left: 0;
+            margin-top: 10px;
+        }
+        
+        .explanation-list li {
+            padding: 5px 0;
+            padding-left: 20px;
+            position: relative;
+            color: #34495e;
+            line-height: 1.4;
+            font-size: 0.85em;
+        }
+        
+        .explanation-list li:before {
+            content: "▸";
+            position: absolute;
+            left: 0;
+            color: #3498db;
+            font-weight: bold;
+        }
+        
+        .example-box {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .example-box p {
+            margin: 3px 0;
+            color: #2c3e50;
+            font-size: 0.85em;
+        }
+        
+        .formula-box {
+            background: #fff9e6;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border-left: 4px solid #f39c12;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .formula-box p {
+            margin: 8px 0;
+            color: #2c3e50;
+            line-height: 1.6;
+            font-size: 0.85em;
+        }
+        
+        .key-point {
+            background: #ffe6e6;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border-left: 4px solid #e74c3c;
+        }
+        
+        .key-point p {
+            color: #c0392b;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        
+        /* グラフエリア */
+        #graph-container {
+            width: 100%;
+            height: 2500px;
+            border: 2px solid #ecf0f1;
+            border-radius: 10px;
+            background: #f8f9fa;
+            margin: 20px 0;
+            position: relative;
+        }
+        
+        /* ノードスタイル */
+        .node {
+            cursor: pointer;
+        }
+        
+        .node rect {
+            stroke-width: 2;
+            rx: 8;
+            ry: 8;
+        }
+        
+        .node text {
+            font-size: 11px;
+            font-weight: 500;
+            pointer-events: none;
+        }
+        
+        .node.level-0 rect {
+            fill: #667eea;
+            stroke: #5a67d8;
+        }
+        
+        .node.level-0 text {
+            fill: white;
+        }
+        
+        .node.level-1a rect {
+            fill: #4facfe;
+            stroke: #0090e7;
+        }
+        
+        .node.level-1a text {
+            fill: white;
+        }
+        
+        .node.level-1b rect {
+            fill: #43e97b;
+            stroke: #32d66a;
+        }
+        
+        .node.level-1b text {
+            fill: white;
+        }
+        
+        .node.level-1c rect {
+            fill: #fa709a;
+            stroke: #f54d7d;
+        }
+        
+        .node.level-1c text {
+            fill: white;
+        }
+        
+        .node.objective rect {
+            fill: #e74c3c;
+            stroke: #c0392b;
+        }
+        
+        .node.objective text {
+            fill: white;
+        }
+        
+        .node.means rect {
+            fill: #f39c12;
+            stroke: #d68910;
+        }
+        
+        .node.means text {
+            fill: white;
+        }
+        
+        .node.tech rect {
+            fill: #27ae60;
+            stroke: #229954;
+        }
+        
+        .node.tech text {
+            fill: white;
+        }
+        
+        .node.personal rect {
+            fill: #e67e22;
+            stroke: #d35400;
+        }
+        
+        .node.personal text {
+            fill: white;
+        }
+        
+        .node:hover rect {
+            filter: brightness(1.2);
+            stroke-width: 3;
+        }
+        
+        /* エッジスタイル */
+        .link {
+            fill: none;
+            stroke-width: 2;
+            opacity: 0.6;
+        }
+        
+        .link.primary {
+            stroke: #3498db;
+            stroke-width: 2.5;
+        }
+        
+        .link.secondary {
+            stroke: #95a5a6;
+            stroke-width: 1.5;
+            stroke-dasharray: 5, 5;
+        }
+        
+        .link.cross-layer {
+            stroke: #e74c3c;
+            stroke-width: 2;
+            stroke-dasharray: 3, 3;
+        }
+        
+        .link:hover {
+            opacity: 1;
+            stroke-width: 3;
+        }
+        
+        /* 凡例 */
+        .legend {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin: 20px 0;
+        }
+        
+        .legend h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        
+        .legend-items {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .legend-color {
+            width: 30px;
+            height: 20px;
+            border-radius: 4px;
+            border: 2px solid #333;
+        }
+        
+        .legend-line {
+            width: 40px;
+            height: 3px;
+            border-radius: 2px;
+        }
+        
+        .legend-text {
+            font-size: 0.9em;
+            color: #2c3e50;
+        }
+        
+        /* コントロール */
+        .controls {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .controls button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            background: #3498db;
+            color: white;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s;
+        }
+        
+        .controls button:hover {
+            background: #2980b9;
+        }
+        
+        .controls label {
+            color: #2c3e50;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>統合的拡張Value Graph（Semi-lattice構造）</h1>
+        <p class="subtitle">人類の幸福実現のための目的手段体系 - 2026年1月9日 片山立 × Claude 協働研究</p>
+        
+        <!-- 解説セクション -->
+        <div class="explanation-section">
+            <h2>Value Graph（価値グラフ）の Semi-lattice 構造</h2>
+            <div class="explanation-content">
+                <div class="explanation-item">
+                    <h3>基本概念</h3>
+                    <p>Value Graphは、<strong>目的と手段の関係を階層的なグラフ構造で表現</strong>します。
+                    重要なのは、単純な木構造（tree）ではなく、<strong>semi-lattice構造</strong>である点です。</p>
+                    <div class="key-point">
+                        <p>一つの手段が複数の目的に寄与し、一つの目的が複数の手段によって達成される</p>
+                    </div>
+                </div>
+                
+                <div class="explanation-item">
+                    <h3>Tree vs Semi-lattice</h3>
+                    <div class="example-box">
+                        <p><strong>Tree構造：</strong>各ノードは1つの親のみ</p>
+                        <p><strong>Semi-lattice：</strong>各ノードは複数の親を持てる</p>
+                    </div>
+                    <p style="margin-top: 10px;">例えば「量子計算」という手段は、「真の知能の実装」「物理世界での実体化」「安全な協調」という複数の目的に同時に寄与します。</p>
+                </div>
+                
+                <div class="explanation-item">
+                    <h3>拡張Value Graph（EVG）</h3>
+                    <ul class="explanation-list">
+                        <li><strong>時間軸：</strong>EVG<sup>t</sup>として表現</li>
+                        <li><strong>ステークホルダ視点：</strong>各SHごとに異なるEVG</li>
+                        <li><strong>動的変化：</strong>意思決定でEVG<sup>t</sup>→EVG<sup>t+1</sup></li>
+                        <li><strong>創発：</strong>複数EVGの相互作用で新規ノード生成</li>
+                    </ul>
+                </div>
+                
+                <div class="explanation-item">
+                    <h3>接続の種類</h3>
+                    <ul class="explanation-list">
+                        <li><strong>実線（Primary）：</strong>主要な目的-手段関係</li>
+                        <li><strong>点線（Secondary）：</strong>副次的な貢献関係</li>
+                        <li><strong>赤点線（Cross-layer）：</strong>レイヤー間の相互作用</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- コントロール -->
+        <div class="controls">
+            <button onclick="resetZoom()">ズームリセット</button>
+            <button onclick="toggleLabels()">ラベル表示切替</button>
+            <label>
+                <input type="checkbox" id="showSecondary" checked onchange="toggleSecondaryLinks()">
+                副次的接続を表示
+            </label>
+            <label>
+                <input type="checkbox" id="showCrossLayer" checked onchange="toggleCrossLayerLinks()">
+                レイヤー間接続を表示
+            </label>
+        </div>
+        
+        <!-- 凡例 -->
+        <div class="legend">
+            <h3>凡例（Legend）</h3>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #667eea; border-color: #5a67d8;"></div>
+                    <span class="legend-text">Level 0: 究極の目的</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #4facfe; border-color: #0090e7;"></div>
+                    <span class="legend-text">Level 1-A: 技術革新</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #43e97b; border-color: #32d66a;"></div>
+                    <span class="legend-text">Level 1-B: 社会変革</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #fa709a; border-color: #f54d7d;"></div>
+                    <span class="legend-text">Level 1-C: 意識変容</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e74c3c; border-color: #c0392b;"></div>
+                    <span class="legend-text">目的ノード</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #f39c12; border-color: #d68910;"></div>
+                    <span class="legend-text">手段ノード</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line" style="background: #3498db;"></div>
+                    <span class="legend-text">主要接続</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line" style="background: #95a5a6;"></div>
+                    <span class="legend-text">副次的接続（点線）</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line" style="background: #e74c3c;"></div>
+                    <span class="legend-text">レイヤー間接続（点線）</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- グラフ表示エリア -->
+        <div id="graph-container"></div>
+        
+        <div style="margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 10px;">
+            <h3 style="color: #2c3e50; margin-bottom: 10px;">操作方法</h3>
+            <ul style="color: #555; line-height: 1.8;">
+                <li>ノードをクリック：ハイライト表示</li>
+                <li>マウスホバー：接続関係を強調</li>
+                <li>ドラッグ：グラフ全体を移動</li>
+                <li>スクロール：ズームイン/アウト</li>
+            </ul>
+        </div>
+    </div>
+    
+    <script>
+        // グラフデータの定義
+        const graphData = {
+            nodes: [
+                // Level 0: 究極の目的
+                { 
+                    id: "L0", 
+                    label: "サステーナブルで\n人間の幸福の向上", 
+                    level: 0, 
+                    type: "ultimate",
+                    x: 750, 
+                    y: 50,
+                    width: 250,
+                    height: 60
+                },
+                
+                // Level 1: 三つの柱
+                { 
+                    id: "L1-A", 
+                    label: "技術的革新", 
+                    level: 1, 
+                    type: "pillar-tech",
+                    x: 200, 
+                    y: 180,
+                    width: 180,
+                    height: 50
+                },
+                { 
+                    id: "L1-B", 
+                    label: "社会システムの変革", 
+                    level: 1, 
+                    type: "pillar-social",
+                    x: 650, 
+                    y: 180,
+                    width: 200,
+                    height: 50
+                },
+                { 
+                    id: "L1-C", 
+                    label: "人間の意識変容", 
+                    level: 1, 
+                    type: "pillar-consciousness",
+                    x: 1150, 
+                    y: 180,
+                    width: 180,
+                    height: 50
+                },
+                
+                // Level 1-A: 技術革新の目的
+                { 
+                    id: "OBJ_1-A-1", 
+                    label: "真の知能の\n理解と実装", 
+                    level: 2, 
+                    type: "objective",
+                    x: 50, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "OBJ_1-A-2", 
+                    label: "物理世界での\n実体化", 
+                    level: 2, 
+                    type: "objective",
+                    x: 220, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "OBJ_1-A-3", 
+                    label: "人間との\n安全な協調", 
+                    level: 2, 
+                    type: "objective",
+                    x: 390, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                
+                // Level 2-A: 技術的手段
+                { 
+                    id: "MEANS_2-A-1", 
+                    label: "量子計算基盤\n(Quantum/Reservoir)", 
+                    level: 3, 
+                    type: "means",
+                    x: 30, 
+                    y: 430,
+                    width: 160,
+                    height: 55
+                },
+                { 
+                    id: "MEANS_2-A-2", 
+                    label: "物理AI統合\n(Physical Reservoir)", 
+                    level: 3, 
+                    type: "means",
+                    x: 220, 
+                    y: 430,
+                    width: 160,
+                    height: 55
+                },
+                { 
+                    id: "MEANS_2-A-3", 
+                    label: "AI基盤モデル\n(GR00T/Cosmos)", 
+                    level: 3, 
+                    type: "means",
+                    x: 410, 
+                    y: 430,
+                    width: 160,
+                    height: 55
+                },
+                
+                // Level 3-A: 実装技術
+                { 
+                    id: "TECH_3-A-1", 
+                    label: "ハードウェア実装\n(Photonics/Spintronics)", 
+                    level: 4, 
+                    type: "tech",
+                    x: 30, 
+                    y: 560,
+                    width: 180,
+                    height: 55
+                },
+                { 
+                    id: "TECH_3-A-2", 
+                    label: "センサー統合\n(Multimodal)", 
+                    level: 4, 
+                    type: "tech",
+                    x: 240, 
+                    y: 560,
+                    width: 150,
+                    height: 55
+                },
+                { 
+                    id: "TECH_3-A-3", 
+                    label: "シミュレーション環境\n(Isaac/Omniverse)", 
+                    level: 4, 
+                    type: "tech",
+                    x: 420, 
+                    y: 560,
+                    width: 180,
+                    height: 55
+                },
+                
+                // Level 1-B: 社会システムの目的
+                { 
+                    id: "OBJ_1-B-1", 
+                    label: "経済システムの\n変革", 
+                    level: 2, 
+                    type: "objective",
+                    x: 600, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "OBJ_1-B-2", 
+                    label: "政治システムの\n変革", 
+                    level: 2, 
+                    type: "objective",
+                    x: 770, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "OBJ_1-B-3", 
+                    label: "教育システムの\n変革", 
+                    level: 2, 
+                    type: "objective",
+                    x: 940, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                
+                // Level 2-B: 社会的手段
+                { 
+                    id: "MEANS_2-B-1", 
+                    label: "公共貨幣システム", 
+                    level: 3, 
+                    type: "means",
+                    x: 640, 
+                    y: 430,
+                    width: 150,
+                    height: 50
+                },
+                { 
+                    id: "MEANS_2-B-2", 
+                    label: "熟議民主主義", 
+                    level: 3, 
+                    type: "means",
+                    x: 820, 
+                    y: 430,
+                    width: 130,
+                    height: 50
+                },
+                { 
+                    id: "MEANS_2-B-3", 
+                    label: "創造性教育\n(システム思考)", 
+                    level: 3, 
+                    type: "means",
+                    x: 980, 
+                    y: 430,
+                    width: 150,
+                    height: 55
+                },
+                
+                // Level 1-C: 意識変容の目的
+                { 
+                    id: "OBJ_1-C-1", 
+                    label: "マインドセットの\n変革", 
+                    level: 2, 
+                    type: "objective",
+                    x: 1100, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "OBJ_1-C-2", 
+                    label: "協力関係の\n構築", 
+                    level: 2, 
+                    type: "objective",
+                    x: 1270, 
+                    y: 300,
+                    width: 130,
+                    height: 55
+                },
+                { 
+                    id: "OBJ_1-C-3", 
+                    label: "身体性を通じた\n学習", 
+                    level: 2, 
+                    type: "objective",
+                    x: 1430, 
+                    y: 300,
+                    width: 140,
+                    height: 55
+                },
+                
+                // Level 2-C: 意識変容の手段
+                { 
+                    id: "MEANS_2-C-1", 
+                    label: "競争から共創へ\n(M⁶⁵理論)", 
+                    level: 3, 
+                    type: "means",
+                    x: 1100, 
+                    y: 430,
+                    width: 150,
+                    height: 55
+                },
+                { 
+                    id: "MEANS_2-C-2", 
+                    label: "エフェクチュエーション\n実践", 
+                    level: 3, 
+                    type: "means",
+                    x: 1280, 
+                    y: 430,
+                    width: 160,
+                    height: 55
+                },
+                { 
+                    id: "MEANS_2-C-3", 
+                    label: "テニス指導\n(25年/171人)", 
+                    level: 3, 
+                    type: "means",
+                    x: 1470, 
+                    y: 430,
+                    width: 140,
+                    height: 55
+                },
+                
+                // 立さんのパーソナル目的
+                { 
+                    id: "PERSONAL_1", 
+                    label: "M⁶⁵理論の\n体系化", 
+                    level: 5, 
+                    type: "personal",
+                    x: 650, 
+                    y: 700,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "PERSONAL_2", 
+                    label: "INCOSE論文\nの発展", 
+                    level: 5, 
+                    type: "personal",
+                    x: 820, 
+                    y: 700,
+                    width: 140,
+                    height: 55
+                },
+                { 
+                    id: "PERSONAL_3", 
+                    label: "公共貨幣システム\nの実現", 
+                    level: 5, 
+                    type: "personal",
+                    x: 990, 
+                    y: 700,
+                    width: 160,
+                    height: 55
+                },
+            ],
+            
+            links: [
+                // Level 0 → Level 1 (三つの柱への接続)
+                { source: "L0", target: "L1-A", type: "primary" },
+                { source: "L0", target: "L1-B", type: "primary" },
+                { source: "L0", target: "L1-C", type: "primary" },
+                
+                // Level 1-A → 技術革新の目的
+                { source: "L1-A", target: "OBJ_1-A-1", type: "primary" },
+                { source: "L1-A", target: "OBJ_1-A-2", type: "primary" },
+                { source: "L1-A", target: "OBJ_1-A-3", type: "primary" },
+                
+                // 技術革新の目的 → 手段（Semi-lattice構造）
+                // OBJ_1-A-1（真の知能）への手段
+                { source: "OBJ_1-A-1", target: "MEANS_2-A-1", type: "primary" }, // 量子計算
+                { source: "OBJ_1-A-1", target: "MEANS_2-A-3", type: "secondary" }, // AI基盤モデル
+                
+                // OBJ_1-A-2（物理実体化）への手段
+                { source: "OBJ_1-A-2", target: "MEANS_2-A-1", type: "secondary" }, // 量子計算も寄与
+                { source: "OBJ_1-A-2", target: "MEANS_2-A-2", type: "primary" }, // 物理AI（主要）
+                { source: "OBJ_1-A-2", target: "MEANS_2-A-3", type: "primary" }, // AI基盤モデル
+                
+                // OBJ_1-A-3（安全な協調）への手段
+                { source: "OBJ_1-A-3", target: "MEANS_2-A-2", type: "secondary" }, // 物理AIも寄与
+                { source: "OBJ_1-A-3", target: "MEANS_2-A-3", type: "primary" }, // AI基盤モデル（主要）
+                
+                // 手段 → 実装技術（Semi-lattice構造）
+                { source: "MEANS_2-A-1", target: "TECH_3-A-1", type: "primary" }, // 量子→HW
+                { source: "MEANS_2-A-1", target: "TECH_3-A-3", type: "secondary" }, // 量子→シミュ
+                
+                { source: "MEANS_2-A-2", target: "TECH_3-A-1", type: "secondary" }, // 物理AI→HW
+                { source: "MEANS_2-A-2", target: "TECH_3-A-2", type: "primary" }, // 物理AI→センサー
+                
+                { source: "MEANS_2-A-3", target: "TECH_3-A-2", type: "secondary" }, // AI→センサー
+                { source: "MEANS_2-A-3", target: "TECH_3-A-3", type: "primary" }, // AI→シミュ
+                
+                // Level 1-B → 社会システムの目的
+                { source: "L1-B", target: "OBJ_1-B-1", type: "primary" },
+                { source: "L1-B", target: "OBJ_1-B-2", type: "primary" },
+                { source: "L1-B", target: "OBJ_1-B-3", type: "primary" },
+                
+                // 社会システムの目的 → 手段
+                { source: "OBJ_1-B-1", target: "MEANS_2-B-1", type: "primary" },
+                { source: "OBJ_1-B-2", target: "MEANS_2-B-2", type: "primary" },
+                { source: "OBJ_1-B-2", target: "MEANS_2-B-1", type: "secondary" }, // 公共貨幣も政治に寄与
+                { source: "OBJ_1-B-3", target: "MEANS_2-B-3", type: "primary" },
+                { source: "OBJ_1-B-3", target: "MEANS_2-B-2", type: "secondary" }, // 民主主義も教育に寄与
+                
+                // Level 1-C → 意識変容の目的
+                { source: "L1-C", target: "OBJ_1-C-1", type: "primary" },
+                { source: "L1-C", target: "OBJ_1-C-2", type: "primary" },
+                { source: "L1-C", target: "OBJ_1-C-3", type: "primary" },
+                
+                // 意識変容の目的 → 手段
+                { source: "OBJ_1-C-1", target: "MEANS_2-C-1", type: "primary" },
+                { source: "OBJ_1-C-1", target: "MEANS_2-C-2", type: "secondary" }, // エフェクチュエーションもマインドセットに寄与
+                { source: "OBJ_1-C-2", target: "MEANS_2-C-2", type: "primary" },
+                { source: "OBJ_1-C-3", target: "MEANS_2-C-3", type: "primary" },
+                { source: "OBJ_1-C-3", target: "MEANS_2-C-1", type: "secondary" }, // M⁶⁵も身体性に関連
+                
+                // レイヤー間の相互作用（Cross-layer connections）
+                // 技術 × 社会
+                { source: "MEANS_2-A-3", target: "OBJ_1-B-1", type: "cross-layer" }, // AI基盤→経済システム
+                { source: "TECH_3-A-3", target: "MEANS_2-B-3", type: "cross-layer" }, // シミュレーション→教育
+                
+                // 社会 × 意識
+                { source: "MEANS_2-B-1", target: "OBJ_1-C-1", type: "cross-layer" }, // 公共貨幣→マインドセット
+                { source: "MEANS_2-B-2", target: "MEANS_2-C-2", type: "cross-layer" }, // 熟議民主主義→エフェクチュエーション
+                
+                // 意識 × 技術
+                { source: "MEANS_2-C-1", target: "OBJ_1-A-3", type: "cross-layer" }, // M⁶⁵→安全な協調
+                { source: "MEANS_2-C-3", target: "MEANS_2-A-2", type: "cross-layer" }, // 身体性学習→物理AI
+                
+                // 立さんのパーソナル目的への接続
+                { source: "MEANS_2-C-1", target: "PERSONAL_1", type: "primary" }, // M⁶⁵理論
+                { source: "OBJ_1-A-3", target: "PERSONAL_2", type: "primary" }, // INCOSE論文
+                { source: "MEANS_2-B-1", target: "PERSONAL_3", type: "primary" }, // 公共貨幣
+                
+                // パーソナル目的間の統合
+                { source: "PERSONAL_1", target: "PERSONAL_2", type: "secondary" },
+                { source: "PERSONAL_2", target: "PERSONAL_3", type: "secondary" },
+            ]
+        };
+        
+        // D3.js可視化
+        const container = d3.select("#graph-container");
+        const width = 1600;
+        const height = 2500;
+        
+        const svg = container.append("svg")
+            .attr("width", "100%")
+            .attr("height", "100%")
+            .attr("viewBox", `0 0 ${width} ${height}`)
+            .call(d3.zoom()
+                .scaleExtent([0.3, 3])
+                .on("zoom", (event) => {
+                    g.attr("transform", event.transform);
+                }));
+        
+        const g = svg.append("g");
+        
+        // マーカー定義（矢印）
+        svg.append("defs").selectAll("marker")
+            .data(["primary", "secondary", "cross-layer"])
+            .join("marker")
+            .attr("id", d => `arrow-${d}`)
+            .attr("viewBox", "0 -5 10 10")
+            .attr("refX", 8)
+            .attr("refY", 0)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M0,-5L10,0L0,5")
+            .attr("fill", d => {
+                if (d === "primary") return "#3498db";
+                if (d === "secondary") return "#95a5a6";
+                return "#e74c3c";
+            });
+        
+        // エッジ描画
+        const links = g.append("g")
+            .selectAll("path")
+            .data(graphData.links)
+            .join("path")
+            .attr("class", d => `link ${d.type}`)
+            .attr("d", d => {
+                const source = graphData.nodes.find(n => n.id === d.source);
+                const target = graphData.nodes.find(n => n.id === d.target);
+                const sx = source.x + source.width / 2;
+                const sy = source.y + source.height;
+                const tx = target.x + target.width / 2;
+                const ty = target.y;
+                
+                // ベジェ曲線で接続
+                const controlY = (sy + ty) / 2;
+                return `M${sx},${sy} C${sx},${controlY} ${tx},${controlY} ${tx},${ty}`;
+            })
+            .attr("marker-end", d => `url(#arrow-${d.type})`);
+        
+        // ノード描画
+        const nodes = g.append("g")
+            .selectAll("g")
+            .data(graphData.nodes)
+            .join("g")
+            .attr("class", d => {
+                let classes = "node ";
+                if (d.level === 0) classes += "level-0";
+                else if (d.type === "pillar-tech") classes += "level-1a";
+                else if (d.type === "pillar-social") classes += "level-1b";
+                else if (d.type === "pillar-consciousness") classes += "level-1c";
+                else if (d.type === "objective") classes += "objective";
+                else if (d.type === "means") classes += "means";
+                else if (d.type === "tech") classes += "tech";
+                else if (d.type === "personal") classes += "personal";
+                return classes;
+            })
+            .attr("transform", d => `translate(${d.x}, ${d.y})`);
+        
+        nodes.append("rect")
+            .attr("width", d => d.width)
+            .attr("height", d => d.height);
+        
+        nodes.append("text")
+            .attr("x", d => d.width / 2)
+            .attr("y", d => d.height / 2)
+            .attr("text-anchor", "middle")
+            .attr("dominant-baseline", "middle")
+            .selectAll("tspan")
+            .data(d => d.label.split("\n"))
+            .join("tspan")
+            .attr("x", function() { 
+                return d3.select(this.parentNode).attr("x"); 
+            })
+            .attr("dy", (d, i) => i === 0 ? 0 : "1.1em")
+            .text(d => d);
+        
+        // インタラクション
+        nodes.on("click", function(event, d) {
+            // ハイライト処理
+            nodes.style("opacity", 0.3);
+            links.style("opacity", 0.1);
+            
+            d3.select(this).style("opacity", 1);
+            
+            // 関連するリンクをハイライト
+            links.filter(link => link.source === d.id || link.target === d.id)
+                .style("opacity", 1)
+                .style("stroke-width", 4);
+            
+            // 関連するノードをハイライト
+            const relatedIds = new Set();
+            graphData.links.forEach(link => {
+                if (link.source === d.id) relatedIds.add(link.target);
+                if (link.target === d.id) relatedIds.add(link.source);
+            });
+            
+            nodes.filter(n => relatedIds.has(n.id))
+                .style("opacity", 1);
+        });
+        
+        // 背景クリックでリセット
+        svg.on("click", function(event) {
+            if (event.target === this) {
+                nodes.style("opacity", 1);
+                links.style("opacity", 0.6);
+                links.style("stroke-width", d => {
+                    if (d.type === "primary") return 2.5;
+                    if (d.type === "cross-layer") return 2;
+                    return 1.5;
+                });
+            }
+        });
+        
+        // コントロール関数
+        function resetZoom() {
+            svg.transition().duration(750).call(
+                d3.zoom().transform,
+                d3.zoomIdentity
+            );
+        }
+        
+        let labelsVisible = true;
+        function toggleLabels() {
+            labelsVisible = !labelsVisible;
+            nodes.selectAll("text")
+                .transition()
+                .duration(300)
+                .style("opacity", labelsVisible ? 1 : 0);
+        }
+        
+        function toggleSecondaryLinks() {
+            const show = document.getElementById("showSecondary").checked;
+            links.filter(d => d.type === "secondary")
+                .transition()
+                .duration(300)
+                .style("opacity", show ? 0.6 : 0);
+        }
+        
+        function toggleCrossLayerLinks() {
+            const show = document.getElementById("showCrossLayer").checked;
+            links.filter(d => d.type === "cross-layer")
+                .transition()
+                .duration(300)
+                .style("opacity", show ? 0.6 : 0);
+        }
+    </script>
+</body>
+</html>
